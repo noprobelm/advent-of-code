@@ -16,9 +16,9 @@ fn main() {
         };
 
         let player = match split[1] {
-            "X" => Move::Rock,
-            "Y" => Move::Paper,
-            "Z" => Move::Scissors,
+            "X" => Outcome::Lose,
+            "Y" => Outcome::Draw,
+            "Z" => Outcome::Win,
             _ => panic!("Invalid move for player"),
         };
 
@@ -33,33 +33,26 @@ enum Move {
     Scissors,
 }
 
-fn play(player: Move, opponent: Move) -> u32 {
-    let mut player_points = match player {
-        Move::Rock => 1,
-        Move::Paper => 2,
-        Move::Scissors => 3,
+enum Outcome {
+    Win,
+    Draw,
+    Lose,
+}
+
+fn play(player: Outcome, opponent: Move) -> u32 {
+    let score = match (player, opponent) {
+        (Outcome::Win, Move::Rock) => 8,
+        (Outcome::Draw, Move::Rock) => 4,
+        (Outcome::Lose, Move::Rock) => 3,
+        (Outcome::Win, Move::Paper) => 9,
+        (Outcome::Draw, Move::Paper) => 5,
+        (Outcome::Lose, Move::Paper) => 1,
+        (Outcome::Win, Move::Scissors) => 7,
+        (Outcome::Draw, Move::Scissors) => 6,
+        (Outcome::Lose, Move::Scissors) => 2,
     };
 
-    let opponent_points = match opponent {
-        Move::Rock => 1,
-        Move::Paper => 2,
-        Move::Scissors => 3,
-    };
-
-    match (player, opponent) {
-        (Move::Rock, Move::Rock)
-        | (Move::Paper, Move::Paper)
-        | (Move::Scissors, Move::Scissors) => player_points += 3,
-
-        (Move::Paper, Move::Rock)
-        | (Move::Rock, Move::Scissors)
-        | (Move::Scissors, Move::Paper) => player_points += 6,
-        (Move::Paper, Move::Scissors)
-        | (Move::Rock, Move::Paper)
-        | (Move::Scissors, Move::Rock) => (),
-    }
-
-    player_points
+    score
 }
 
 fn lines_from_file(filename: impl AsRef<Path>) -> Vec<String> {
