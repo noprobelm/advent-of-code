@@ -1,5 +1,5 @@
 use petgraph::graph::{DiGraph, NodeIndex};
-use petgraph::visit::DfsPostOrder;
+use petgraph::visit::{DfsPostOrder, NodeFiltered};
 use petgraph::Direction;
 use std::collections::HashMap;
 use std::ops::Index;
@@ -100,9 +100,22 @@ impl FileSystem {
         self.working = path;
     }
 
+    fn reset_dir_weight(&mut self, nx: NodeIndex) {
+        let mut neighbors = self
+            .graph
+            .neighbors_directed(nx, Direction::Incoming)
+            .detach();
+        while let Some((parent_edge, _)) = neighbors.next(&self.graph) {
+            let weight = self.graph.edge_weight_mut(parent_edge).unwrap();
+            *weight = 0;
+        }
+    }
     fn calculate_weights(&mut self) {
         let mut dfs_postorder = DfsPostOrder::new(&self.graph, self.root);
         while let Some(nx) = dfs_postorder.next(&self.graph) {
+            if self[nx].ntype == NodeType::Directory {
+                self.reset_dir_weight(nx)
+            }
             let mut neighbors = self
                 .graph
                 .neighbors_directed(nx, Direction::Outgoing)
