@@ -1,3 +1,6 @@
+//! Advent of Code 2015 - Day 2: I Was Told There Would Be No Math
+//! https://adventofcode.com/2015/day/2
+
 use std::fs::File;
 use std::io::{prelude::*, BufReader};
 use std::path::Path;
@@ -12,6 +15,8 @@ fn main() {
     println!("{part_2}");
 }
 
+/// Calculates the total amount of wrapping paper required as a function of the sum of the surface
+/// area of all gifts and the smallest side of all gifts.
 fn part_1(lines: &Vec<String>) -> u32 {
     let mut wrapping_paper: u32 = 0;
     for line in lines {
@@ -19,6 +24,7 @@ fn part_1(lines: &Vec<String>) -> u32 {
             .split("x")
             .map(|d| d.parse::<u32>().expect("Not a valid u32!"))
             .collect();
+
         dimensions.sort();
 
         let xmas_gift = RectPrism {
@@ -32,6 +38,8 @@ fn part_1(lines: &Vec<String>) -> u32 {
     wrapping_paper
 }
 
+/// Calculates the total amount of ribbon length required as a function of the sum of the volume of
+/// all gifts and the shortest perimeter of all gifts.
 fn part_2(lines: &Vec<String>) -> u32 {
     let mut ribbon: u32 = 0;
     for line in lines {
@@ -59,6 +67,7 @@ fn lines_from_file(filename: impl AsRef<Path>) -> Vec<String> {
         .collect()
 }
 
+/// Abstraction for a rectangular prism. `a`, `b`, and `c` are the dimensions.
 struct RectPrism {
     a: u32,
     b: u32,
