@@ -1,5 +1,6 @@
-//! Advent of Code 2015 - Day 1
+//! Advent of Code 2015 - Day 1: Not Quite Lisp
 //! https://adventofcode.com/2015/day/1
+
 use std::fs;
 
 pub fn main() {
@@ -12,8 +13,6 @@ pub fn main() {
     println!("(Part 2): Santa first entered the basement at character position {part_2} of the instructions")
 }
 
-/// Iterate through each character of the puzzle input, mapping `(` and `)` to `1` or `-1`
-/// (respectively). Fold the resulting iterator into a cumulative sum result.
 fn part_1(s: &String) -> i32 {
     s.chars()
         .map(|c| match c {
@@ -24,9 +23,6 @@ fn part_1(s: &String) -> i32 {
         .fold(0, |acc, x| acc + x)
 }
 
-/// Map the instructions to i32 as we did in part_1. Do not fold. Iterate through each element of
-/// our map and increment `floor` by the value. After we've reached `-1`, return the `i + 1` as the
-/// position of the character at which the basement was first entered.
 fn part_2(s: &String) -> usize {
     let mut floor: i32 = 0;
     let steps = s.chars().map(|c| match c {
