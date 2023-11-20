@@ -1,6 +1,5 @@
 //! Advent of Code 2015 - Day 1
 //! https://adventofcode.com/2015/day/1
-use core::iter::Map;
 use std::fs;
 
 pub fn main() {
