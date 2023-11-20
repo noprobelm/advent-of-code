@@ -1,6 +1,9 @@
+//! Advent of Code 2015 - Day 1
+//! https://adventofcode.com/2015/day/1
 use std::fs;
 
-fn main() {
+/// This is main()
+pub fn main() {
     let s = fs::read_to_string("input.txt")
         .expect("Unable to read file")
         .replace("\n", "");
