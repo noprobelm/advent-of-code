@@ -1,3 +1,6 @@
+//! Advent of Code 2023 - Day 2: Cube Conundrum
+//! https://adventofcode.com/2023/day/2
+
 use aoc::PuzzleInput;
 use std::collections::HashMap;
 
@@ -45,17 +48,11 @@ fn part_1(lines: &Vec<&str>) -> u32 {
 
 fn part_2(lines: &Vec<&str>) -> u32 {
     let mut answer = 0;
-    let bag: HashMap<&str, u32> = HashMap::from([("red", 12), ("green", 13), ("blue", 14)]);
     for line in lines {
         let mut count: HashMap<&str, Vec<u32>> =
             HashMap::from([("red", vec![]), ("green", vec![]), ("blue", vec![])]);
 
         let split: Vec<&str> = line.split(": ").collect();
-        let game_id = split[0]
-            .chars()
-            .filter(|c| c.is_digit(10))
-            .map(|c| c.to_digit(10).expect("Invalid digit"))
-            .fold(0, |acc, x| acc * 10 + x);
 
         let game: Vec<&str> = split[1]
             .split(" ")
