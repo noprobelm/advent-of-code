@@ -1,3 +1,6 @@
+//! Advent of Code 2023 - Day 1: Trebuchet?!
+//! https://adventofcode.com/2023/day/1
+
 use aoc::PuzzleInput;
 use std::collections::HashMap;
 
@@ -27,11 +30,13 @@ fn part_1(lines: &Vec<&str>) -> u32 {
 
 fn part_2(lines: &Vec<&str>) -> u32 {
     let mut answer: u32 = 0;
-    let patterns: [&str; 18] = [
+    let pattern: [&str; 18] = [
         "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "1", "2", "3", "4",
         "5", "6", "7", "8", "9",
     ];
-    // The max characlength of any of our patterns
+
+    // The max character length found among our patterns
+
     let max_match_len = 5;
 
     let mapper: HashMap<&str, u32> = HashMap::from([
@@ -51,7 +56,7 @@ fn part_2(lines: &Vec<&str>) -> u32 {
         let mut end: usize = 0;
         let mut matches: Vec<u32> = Vec::new();
         while start < line.len() {
-            if patterns.contains(&&line[start..=end]) {
+            if pattern.contains(&&line[start..=end]) {
                 let matched = &line[start..=end];
                 // We matched a word
                 if let Some(val) = mapper.get(matched) {
