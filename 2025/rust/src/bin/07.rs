@@ -1,6 +1,8 @@
 use std::{
+    cell::RefCell,
     collections::HashSet,
     ops::{Add, Sub},
+    rc::Rc,
     str::FromStr,
 };
 
@@ -57,14 +59,39 @@ impl Add for IVec2 {
     }
 }
 
-#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 struct Beam {
     position: IVec2,
+    neighbors: Vec<Rc<RefCell<Beam>>>,
 }
 
 impl Beam {
-    fn new(position: IVec2) -> Self {
-        Beam { position }
+    fn new(position: IVec2) -> Rc<RefCell<Self>> {
+        Rc::new(RefCell::new(Beam {
+            position,
+            neighbors: Vec::new(),
+        }))
+    }
+
+    fn count_timelines(&self) -> usize {
+        self.count_additional_timelines() + 1
+    }
+
+    fn count_additional_timelines(&self) -> usize {
+        if self.neighbors.is_empty() {
+            0
+        } else {
+            self.neighbors
+                .iter()
+                .map(|beam| beam.borrow().count_additional_timelines())
+                .sum::<usize>()
+                + self.neighbors.len()
+                - 1
+        }
+    }
+
+    fn add_neighbor(from: &Rc<RefCell<Self>>, to: &Rc<RefCell<Self>>) {
+        from.borrow_mut().neighbors.push(Rc::clone(to));
     }
 }
 
@@ -110,11 +137,9 @@ impl FromStr for Grid {
             ),
         }).collect();
 
-        let start = IVec2::new((start_idx % width) as i32, (start_idx / width) as i32);
-
         Ok(Grid {
             data,
-            start,
+            start: IVec2::new((start_idx % width) as i32, (start_idx / width) as i32),
             width: width as u32,
             height: height as u32,
         })
@@ -139,25 +164,19 @@ fn part_1() -> u32 {
     let grid = Grid::from_str(p.string()).expect("Invalid str input for grid");
     let mut y = grid.start.y as u32 + 1;
     let mut splits = 0;
-    let mut current_tier = HashSet::from([Beam::new(IVec2::new(grid.start.x, grid.start.y + 1))]);
+    let mut current_tier = HashSet::from([IVec2::new(grid.start.x, grid.start.y + 1)]);
 
     while y < grid.height - 1 {
         let mut next_tier = HashSet::new();
-        for beam in &current_tier {
-            match grid.get(IVec2::new(beam.position.x, beam.position.y + 1)) {
+        for pos in &current_tier {
+            match grid.get(IVec2::new(pos.x, pos.y + 1)) {
                 GridObject::Empty => {
-                    next_tier.insert(Beam::new(IVec2::new(beam.position.x, beam.position.y + 1)));
+                    next_tier.insert(IVec2::new(pos.x, pos.y + 1));
                 }
                 GridObject::Splitter => {
                     splits += 1;
-                    next_tier.insert(Beam::new(IVec2::new(
-                        beam.position.x + 1,
-                        beam.position.y + 1,
-                    )));
-                    next_tier.insert(Beam::new(IVec2::new(
-                        beam.position.x - 1,
-                        beam.position.y + 1,
-                    )));
+                    next_tier.insert(IVec2::new(pos.x + 1, pos.y + 1));
+                    next_tier.insert(IVec2::new(pos.x - 1, pos.y + 1));
                 }
                 GridObject::Start => {
                     unreachable!()
@@ -173,10 +192,73 @@ fn part_1() -> u32 {
     splits
 }
 
-fn main() {
-    // let p = PuzzleInput::new("../data/1.txt");
-    // let lines = p.lines();
+fn part_2() -> u32 {
+    let p = PuzzleInput::new("../data/7.txt");
+    let grid = Grid::from_str(p.string()).expect("Invalid str input for grid");
 
+    let mut y = grid.start.y as u32 + 1;
+    let root = Beam::new(IVec2::new(grid.start.x, grid.start.y + 1));
+    let mut current_tier = vec![root.clone()];
+
+    while y < grid.height - 1 {
+        let mut next_tier = vec![];
+        for beam in &current_tier {
+            let position = beam.borrow().position;
+            match grid.get(IVec2::new(position.x, position.y + 1)) {
+                GridObject::Empty => {
+                    let pos = IVec2::new(position.x, position.y);
+                    if let Some(child) = next_tier
+                        .iter()
+                        .find(|beam: &&Rc<RefCell<Beam>>| beam.borrow().position == pos)
+                    {
+                        Beam::add_neighbor(beam, child);
+                    } else {
+                        let child = Beam::new(IVec2::new(pos.x, pos.y + 1));
+                        Beam::add_neighbor(beam, &child);
+                        next_tier.push(child.clone());
+                    }
+                }
+                GridObject::Splitter => {
+                    let pos_left = IVec2::new(position.x + 1, position.y + 1);
+                    if let Some(child) = next_tier
+                        .iter()
+                        .find(|beam: &&Rc<RefCell<Beam>>| beam.borrow().position == pos_left)
+                    {
+                        Beam::add_neighbor(beam, child);
+                    } else {
+                        let child = Beam::new(pos_left);
+                        Beam::add_neighbor(beam, &child);
+                        next_tier.push(child.clone());
+                    }
+
+                    let pos_right = IVec2::new(position.x - 1, position.y + 1);
+                    if let Some(child) = next_tier
+                        .iter()
+                        .find(|beam: &&Rc<RefCell<Beam>>| beam.borrow().position == pos_right)
+                    {
+                        Beam::add_neighbor(beam, child);
+                    } else {
+                        let child = Beam::new(pos_right);
+                        Beam::add_neighbor(beam, &child);
+                        next_tier.push(child.clone());
+                    }
+                }
+                GridObject::Start => {
+                    unreachable!()
+                }
+            }
+        }
+        current_tier = next_tier.clone();
+        next_tier.clear();
+        y += 1;
+    }
+    root.borrow().count_timelines() as u32
+}
+
+fn main() {
     let part_1 = part_1();
     println!("Part 1: {part_1}");
+
+    let part_2 = part_2();
+    println!("Part 2: {part_2}");
 }
