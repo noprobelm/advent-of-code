@@ -4,8 +4,12 @@
     ./aoc new 2025 8                  fetch the input and create a Rust solution
     ./aoc new 2025 8 --lang rust,python
     ./aoc fetch 2025 8                fetch the input only
+    ./aoc fetch 2025 --all            fetch every unlocked input of a year
+    ./aoc fetch 2025 --solved         fetch the inputs of days that have a solution
     ./aoc run 2025 8 --lang python    run one day
     ./aoc run 2015 --all              run a whole year and print a table
+    ./aoc mark 2025 8                 save the answers as correct, for run to check against
+    ./aoc mark 2025 8 --part 1        save only part 1
 
 Fetching needs your adventofcode.com session cookie, either in $AOC_SESSION or in
 ~/.config/adventofcode/session. Set $AOC_USER_AGENT to identify yourself to the site.
@@ -20,9 +24,12 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -31,6 +38,8 @@ BASE_URL = "https://adventofcode.com"
 UNLOCK_TZ = timezone(timedelta(hours=-5))
 LANGUAGES = ("rust", "python")
 ALL_TIMEOUT = 60
+FETCH_PAUSE = 1
+SOLUTION_GLOBS = ("rust/src/bin/*.rs", "python/python/*.py", "ruby/*.rb", "c++/src/*.cpp")
 
 RUST_TEMPLATE = """\
 //! {title}
@@ -177,19 +186,27 @@ def read_session() -> str:
     return session
 
 
+def unlock_time(year: int, day: int) -> datetime:
+    return datetime(year, 12, day, tzinfo=UNLOCK_TZ)
+
+
+def is_unlocked(year: int, day: int) -> bool:
+    return datetime.now(timezone.utc) >= unlock_time(year, day)
+
+
 def check_unlocked(year: int, day: int) -> None:
-    unlock = datetime(year, 12, day, tzinfo=UNLOCK_TZ)
-    if datetime.now(timezone.utc) < unlock:
+    unlock = unlock_time(year, day)
+    if not is_unlocked(year, day):
         local = unlock.astimezone().strftime("%Y-%m-%d %H:%M %Z")
         raise AocError(f"{year} day {day} doesn't unlock until {local}.")
 
 
-def fetch(year: int, day: int) -> None:
-    """Downloads the input, unless it's already there."""
+def fetch(year: int, day: int) -> bool:
+    """Downloads the input, unless it's already there. Returns whether it did."""
     path = input_path(year, day)
     if path.exists():
         print(f"exists   {relative(path)}")
-        return
+        return False
 
     check_unlocked(year, day)
     session = read_session()
@@ -208,6 +225,34 @@ def fetch(year: int, day: int) -> None:
     with path.open("x") as f:
         f.write(text)
     print(f"fetched  {relative(path)} ({len(text.splitlines())} lines)")
+    return True
+
+
+def solved_days(year: int) -> list[int]:
+    """The days that have a solution file in any language."""
+    paths = (path for glob in SOLUTION_GLOBS for path in (ROOT / str(year)).glob(glob))
+    return sorted({int(path.stem) for path in paths if path.stem.isdecimal()})
+
+
+def fetch_year(year: int, solved: bool) -> None:
+    """Fetches a year's unlocked inputs, stopping at the first error."""
+    if solved:
+        days = solved_days(year)
+        if not days:
+            raise AocError(f"There are no solutions for {year}.")
+    else:
+        # Events have had 12 puzzles instead of 25 since 2025.
+        days = list(range(1, 26 if year < 2025 else 13))
+
+    fetched = 0
+    for day in days:
+        if not is_unlocked(year, day):
+            print(f"{year} day {day} and later haven't unlocked yet.")
+            break
+        if fetched and not input_path(year, day).exists():
+            time.sleep(FETCH_PAUSE)
+        fetched += fetch(year, day)
+    print(f"\nFetched {fetched} new input{'' if fetched == 1 else 's'}.")
 
 
 def fetch_title(year: int, day: int) -> str:
@@ -334,76 +379,237 @@ def error_line(stderr: str) -> str:
     return lines[-1] if lines else "no error message"
 
 
-def run_days(year: int, days: list[int], lang: str, timeout: float | None, table: bool) -> bool:
-    """Runs each day, returning whether they all succeeded."""
-    python = find_python(year) if lang == "python" else ""
-    env = os.environ.copy()
-    cwd = ROOT / str(year) / lang
-    if lang == "python":
-        # Older days open "../../data/N.txt" or import from their package. This suits both.
-        env["PYTHONPATH"] = str(cwd)
-        cwd = cwd / "python"
+@dataclass
+class Result:
+    output: str
+    status: str
+    elapsed: float
 
+
+class Runner:
+    """Runs a year's solutions in one language."""
+
+    def __init__(self, year: int, lang: str) -> None:
+        self.year = year
+        self.lang = lang
+        self.cwd = ROOT / str(year) / lang
+        self.env = os.environ.copy()
+        if lang == "python":
+            self.python = find_python(year)
+            # Older days open "../../data/N.txt" or import from their package. This suits both.
+            self.env["PYTHONPATH"] = str(self.cwd)
+            # Keeps what was printed before a timeout.
+            self.env["PYTHONUNBUFFERED"] = "1"
+            self.cwd = self.cwd / "python"
+
+    def days(self) -> list[int]:
+        folder = solution_path(self.lang, self.year, 1).parent
+        days = sorted(int(p.stem) for p in folder.glob("*.*") if p.stem.isdecimal())
+        if not days:
+            raise AocError(f"There are no {self.lang} solutions for {self.year}.")
+        return days
+
+    def run(
+        self, day: int, timeout: float | None, capture: bool = True, echo: bool = False
+    ) -> Result:
+        """Runs a day. Output that isn't captured goes straight to the terminal; echo does both."""
+        path = solution_path(self.lang, self.year, day)
+        if not path.exists():
+            raise AocError(f"There's no {relative(path)}.")
+        quiet = capture and not echo
+        if self.lang == "rust":
+            command = [build_rust(self.year, day, quiet)]
+        else:
+            command = [self.python, *python_args(self.year, day)]
+
+        chunks: list[bytes] = []
+
+        def read_output(stream) -> None:
+            while chunk := os.read(stream.fileno(), 65536):
+                chunks.append(chunk)
+                if echo:
+                    sys.stdout.buffer.write(chunk)
+                    sys.stdout.buffer.flush()
+
+        status = "ok"
+        with tempfile.TemporaryFile() as errors:
+            start = time.perf_counter()
+            with subprocess.Popen(
+                command,
+                cwd=self.cwd,
+                env=self.env,
+                stdout=subprocess.PIPE if capture else None,
+                stderr=errors if quiet else None,
+            ) as process:
+                reader = threading.Thread(target=read_output, args=(process.stdout,))
+                if capture:
+                    reader.start()
+                try:
+                    process.wait(timeout)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    status = f"timed out after {timeout:g}s"
+                elapsed = time.perf_counter() - start
+                if capture:
+                    reader.join()
+            if status == "ok" and process.returncode != 0:
+                status = f"failed (exit {process.returncode})"
+                if quiet:
+                    errors.seek(0)
+                    status += f": {error_line(errors.read().decode(errors='replace'))}"
+        return Result(b"".join(chunks).decode(errors="replace"), status, elapsed)
+
+
+def run_day(runner: Runner, day: int, timeout: float | None) -> bool:
+    expected = read_answers(runner.year).get(day, {})
+    # Without answers to check, the program can have the terminal to itself.
+    result = runner.run(day, timeout, capture=bool(expected), echo=True)
+    print(f"\n{result.status}, {result.elapsed * 1000:.1f} ms in total")
+    if not expected:
+        return result.status == "ok"
+
+    actual = parse_answers(result.output)
+    for part, answer in expected.items():
+        if actual.get(part) == answer:
+            print(f"Part {part} is correct")
+        else:
+            print(f"Part {part} is wrong: expected {answer}, got {actual.get(part, 'no answer')}")
+    return result.status == "ok" and is_correct(expected, actual)
+
+
+def run_year(runner: Runner, timeout: float) -> bool:
+    """Runs every day and prints a table, returning whether they all succeeded."""
+    answers = read_answers(runner.year)
     succeeded = True
     total = 0.0
-    for day in days:
-        output, status = "", "ok"
-        elapsed = 0.0
+    for day in runner.days():
         try:
-            if lang == "rust":
-                command = [build_rust(year, day, quiet=table)]
-            else:
-                command = [python, *python_args(year, day)]
-            start = time.perf_counter()
-            try:
-                result = subprocess.run(
-                    command,
-                    cwd=cwd,
-                    env=env,
-                    timeout=timeout,
-                    text=True,
-                    stdout=subprocess.PIPE if table else None,
-                    stderr=subprocess.PIPE if table else None,
-                )
-                output = result.stdout or ""
-                if result.returncode != 0:
-                    status = f"failed (exit {result.returncode})"
-                    if table:
-                        status += f": {error_line(result.stderr)}"
-            except subprocess.TimeoutExpired:
-                status = f"timed out after {timeout:g}s"
-            elapsed = time.perf_counter() - start
+            result = runner.run(day, timeout)
         except AocError:
-            if not table:
-                raise
-            status = "failed to build"
+            result = Result("", "failed to build", 0.0)
 
-        total += elapsed
-        succeeded &= status == "ok"
-        if table:
-            lines = output.strip().splitlines()
-            # Some days draw their answer, which doesn't fit in a table.
-            answer = "  ".join(lines) if len(lines) <= 2 else f"({len(lines)} lines of output)"
-            print(f"{day:>3}  {elapsed * 1000:>9.1f} ms  {answer if status == 'ok' else status}")
-        else:
-            print(f"\n{status}, {elapsed * 1000:.1f} ms in total")
-    if table:
-        print(f"     {total * 1000:>9.1f} ms  total")
+        lines = result.output.strip().splitlines()
+        # Some days draw their answer, which doesn't fit in a table.
+        text = "  ".join(lines) if len(lines) <= 2 else f"({len(lines)} lines of output)"
+        mark = " "
+        if result.status != "ok":
+            text = result.status
+            succeeded = False
+        expected = answers.get(day, {})
+        if expected:
+            actual = parse_answers(result.output)
+            mark = "✓" if is_correct(expected, actual) else "✗"
+            if result.status != "ok":
+                mark = "✗"
+            elif mark == "✗":
+                wanted = ", ".join(f"part {part}: {answer}" for part, answer in expected.items())
+                text += f"  (expected {wanted})"
+                succeeded = False
+        total += result.elapsed
+        print(f"{day:>3} {mark} {result.elapsed * 1000:>9.1f} ms  {text}")
+    print(f"      {total * 1000:>9.1f} ms  total")
     return succeeded
 
 
-def run(year: int, day: int | None, lang: str, timeout: float | None) -> bool:
-    if day is not None:
-        path = solution_path(lang, year, day)
-        if not path.exists():
-            raise AocError(f"There's no {relative(path)}.")
-        return run_days(year, [day], lang, timeout, table=False)
+# Saved answers
 
-    folder = solution_path(lang, year, 1).parent
-    days = sorted(int(p.stem) for p in folder.glob("*.*") if p.stem.isdecimal())
-    if not days:
-        raise AocError(f"There are no {lang} solutions for {year}.")
-    return run_days(year, days, lang, timeout or ALL_TIMEOUT, table=True)
+
+def answers_path(year: int) -> Path:
+    # Kept with the inputs, since answers are personal too and the folder is gitignored.
+    return ROOT / str(year) / "data/answers.json"
+
+
+def read_answers(year: int) -> dict[int, dict[int, str]]:
+    """The year's saved answers, by day and part."""
+    path = answers_path(year)
+    try:
+        return {
+            int(day): {int(part): str(answer) for part, answer in sorted(parts.items())}
+            for day, parts in json.loads(path.read_text()).items()
+        }
+    except FileNotFoundError:
+        return {}
+    except (ValueError, AttributeError) as e:
+        raise AocError(f"Couldn't read {relative(path)}: {e}") from e
+
+
+def write_answers(year: int, answers: dict[int, dict[int, str]]) -> None:
+    path = answers_path(year)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ordered = {day: dict(sorted(answers[day].items())) for day in sorted(answers)}
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(ordered, indent=2) + "\n")
+    temporary.replace(path)
+
+
+def parse_answers(output: str) -> dict[int, str]:
+    """Finds each part's answer in a solution's output.
+
+    Answers are labeled like "Part 1: 42", with an optional timing. Failing that, the first two
+    lines are taken as parts 1 and 2, as long as there are no others.
+    """
+    output = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    labeled = [re.fullmatch(r"(?:Part|Puzzle) ([12]):\s*(.*)", line) for line in lines]
+    if any(labeled):
+        found = [(int(match[1]), match[2]) for match in labeled if match]
+    else:
+        found = list(enumerate(lines, 1)) if len(lines) <= 2 else []
+
+    answers: dict[int, str] = {}
+    for part, text in found:
+        text = re.sub(r" \([\d.]+(?:ns|µs|ms|s)\)$", "", text)
+        # 2022 day 8 labels both parts as part 1, so neither can be trusted.
+        if answers.setdefault(part, text) != text:
+            answers[part] = ""
+    return {part: answer for part, answer in answers.items() if answer}
+
+
+def is_correct(expected: dict[int, str], actual: dict[int, str]) -> bool:
+    return all(actual.get(part) == answer for part, answer in expected.items())
+
+
+def mark(runner: Runner, day: int, part: int | None, force: bool, timeout: float) -> bool:
+    """Runs a day and saves what it prints as the correct answers."""
+    result = runner.run(day, timeout)
+    label = f"{runner.year} day {day}"
+    # A part that was printed before the other one failed can still be marked by itself.
+    if result.status != "ok" and part is None:
+        print(f"skipped  {label}: {result.status}. Use --part to mark a part that works.")
+        return False
+
+    found = parse_answers(result.output)
+    # The templates print 0 until a part is written.
+    found = {p: a for p, a in found.items() if a != "0" and part in (None, p)}
+    if not found:
+        print(f"skipped  {label}: found no answer in its output")
+        return False
+
+    answers = read_answers(runner.year)
+    saved = answers.setdefault(day, {})
+    succeeded = True
+    for p, answer in found.items():
+        if saved.get(p) == answer:
+            print(f"exists   {label} part {p}: {answer}")
+        elif p in saved and not force:
+            print(f"skipped  {label} part {p}: {answer} differs from the saved {saved[p]} (--force)")
+            succeeded = False
+        else:
+            saved[p] = answer
+            print(f"marked   {label} part {p}: {answer}")
+    write_answers(runner.year, answers)
+    return succeeded
+
+
+def mark_year(runner: Runner, force: bool, timeout: float) -> bool:
+    succeeded = True
+    for day in runner.days():
+        try:
+            succeeded &= mark(runner, day, None, force, timeout)
+        except AocError as e:
+            print(f"skipped  {runner.year} day {day}: {e}")
+            succeeded = False
+    return succeeded
 
 
 # Command line
@@ -437,9 +643,13 @@ def main() -> int:
         "--lang", type=parse_langs, default=["rust"], help="comma-separated (default: rust)"
     )
 
-    fetch_parser = commands.add_parser("fetch", help="fetch the input")
+    fetch_parser = commands.add_parser("fetch", help="fetch one or more inputs")
     fetch_parser.add_argument("year", type=parse_year)
-    fetch_parser.add_argument("day", **day_type)
+    fetch_parser.add_argument("day", nargs="?", **day_type)
+    fetch_parser.add_argument("--all", action="store_true", help="fetch every unlocked day")
+    fetch_parser.add_argument(
+        "--solved", action="store_true", help="fetch only days that have a solution"
+    )
 
     run_parser = commands.add_parser("run", help="run solutions")
     run_parser.add_argument("year", type=parse_year)
@@ -450,17 +660,45 @@ def main() -> int:
         "--timeout", type=float, help=f"seconds per day (default: none, or {ALL_TIMEOUT} with --all)"
     )
 
+    mark_parser = commands.add_parser("mark", help="save a solution's answers as correct")
+    mark_parser.add_argument("year", type=parse_year)
+    mark_parser.add_argument("day", nargs="?", **day_type)
+    mark_parser.add_argument("--all", action="store_true", help="mark every day of the year")
+    mark_parser.add_argument("--part", type=int, choices=(1, 2), help="mark only this part")
+    mark_parser.add_argument("--lang", choices=LANGUAGES, default="rust")
+    mark_parser.add_argument("--force", action="store_true", help="replace saved answers")
+    mark_parser.add_argument(
+        "--timeout", type=float, default=ALL_TIMEOUT, help="seconds per day (default: %(default)s)"
+    )
+
     args = parser.parse_args()
     if args.command == "run" and args.all == (args.day is not None):
         run_parser.error("give either a day or --all")
+    if args.command == "mark" and args.all == (args.day is not None):
+        mark_parser.error("give either a day or --all")
+    if args.command == "mark" and args.all and args.part:
+        mark_parser.error("--part needs a day")
+    if args.command == "fetch" and (args.day is not None) + args.all + args.solved != 1:
+        fetch_parser.error("give one of a day, --all or --solved")
 
     try:
         if args.command == "new":
             new(args.year, args.day, args.lang)
-        elif args.command == "fetch":
+        elif args.command == "fetch" and args.day is not None:
             fetch(args.year, args.day)
-        elif not run(args.year, args.day, args.lang, args.timeout):
-            return 1
+        elif args.command == "fetch":
+            fetch_year(args.year, args.solved)
+        else:
+            runner = Runner(args.year, args.lang)
+            if args.command == "run" and args.all:
+                succeeded = run_year(runner, args.timeout or ALL_TIMEOUT)
+            elif args.command == "run":
+                succeeded = run_day(runner, args.day, args.timeout)
+            elif args.all:
+                succeeded = mark_year(runner, args.force, args.timeout)
+            else:
+                succeeded = mark(runner, args.day, args.part, args.force, args.timeout)
+            return 0 if succeeded else 1
     except AocError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
