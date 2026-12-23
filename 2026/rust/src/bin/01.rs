@@ -7,8 +7,29 @@ fn main() {
     aoc::run(&aoc::input!(), part_1, part_2);
 }
 
-fn part_1(_input: &PuzzleInput) -> u64 {
-    0
+fn part_1(input: &PuzzleInput) -> u64 {
+    let mut nums: Vec<u64> = input
+        .lines()
+        .iter()
+        .map(|s| s.parse().expect("Unable to parse string into u64"))
+        .collect();
+    nums.sort_unstable();
+
+    let mut ranges = [(0_u64, 0_usize); 3];
+    for run in nums.chunk_by(|a, b| a == b) {
+        let (v, n) = (run[0], run.len());
+        if n > ranges[0].1 {
+            ranges.rotate_right(1);
+            ranges[0] = (v, n);
+        } else if n > ranges[1].1 {
+            ranges[1..].rotate_right(1);
+            ranges[1] = (v, n);
+        } else if n > ranges[2].1 {
+            ranges[2] = (v, n);
+        }
+    }
+
+    ranges.iter().map(|(v, _)| v).product()
 }
 
 fn part_2(_input: &PuzzleInput) -> u64 {
@@ -19,12 +40,31 @@ fn part_2(_input: &PuzzleInput) -> u64 {
 mod tests {
     use super::*;
 
-    const SAMPLE: &str = "";
+    const SAMPLE: &str = "57
+57
+55
+57
+76
+78
+57
+45
+43
+78
+43
+76
+43
+78
+57
+45
+57
+76
+43
+43
+76";
 
     #[test]
-    #[ignore = "fill in the sample"]
     fn sample_part_1() {
-        assert_eq!(part_1(&PuzzleInput::from(SAMPLE)), 0);
+        assert_eq!(part_1(&PuzzleInput::from(SAMPLE)), 186276);
     }
 
     #[test]
