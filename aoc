@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+"""Fetch inputs, set up new days and run solutions for Advent of Code.
+
+    ./aoc new 2025 8                  fetch the input and create a Rust solution
+    ./aoc new 2025 8 --lang rust,python
+    ./aoc fetch 2025 8                fetch the input only
+    ./aoc run 2025 8 --lang python    run one day
+    ./aoc run 2015 --all              run a whole year and print a table
+
+Fetching needs your adventofcode.com session cookie, either in $AOC_SESSION or in
+~/.config/adventofcode/session. Set $AOC_USER_AGENT to identify yourself to the site.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+BASE_URL = "https://adventofcode.com"
+UNLOCK_TZ = timezone(timedelta(hours=-5))
+LANGUAGES = ("rust", "python")
+ALL_TIMEOUT = 60
+
+RUST_TEMPLATE = """\
+//! {title}
+//! {url}
+
+use aoc::PuzzleInput;
+
+fn main() {{
+    aoc::run(&aoc::input!(), part_1, part_2);
+}}
+
+fn part_1(_input: &PuzzleInput) -> u64 {{
+    0
+}}
+
+fn part_2(_input: &PuzzleInput) -> u64 {{
+    0
+}}
+
+#[cfg(test)]
+mod tests {{
+    use super::*;
+
+    const SAMPLE: &str = "";
+
+    #[test]
+    #[ignore = "fill in the sample"]
+    fn sample_part_1() {{
+        assert_eq!(part_1(&PuzzleInput::from(SAMPLE)), 0);
+    }}
+
+    #[test]
+    #[ignore = "fill in the sample"]
+    fn sample_part_2() {{
+        assert_eq!(part_2(&PuzzleInput::from(SAMPLE)), 0);
+    }}
+}}
+"""
+
+RUST_MANIFEST = """\
+[package]
+name = "year-{year}"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+aoc = {{ path = "../../utils/rust" }}
+"""
+
+PYTHON_TEMPLATE = '''\
+"""{title}
+{url}
+"""
+
+from pathlib import Path
+
+INPUT = Path(__file__).parents[2] / "data" / "{day}.txt"
+SAMPLE = """\\
+"""
+
+
+def part_1(puzzle_input: str) -> int:
+    return 0
+
+
+def part_2(puzzle_input: str) -> int:
+    return 0
+
+
+if __name__ == "__main__":
+    puzzle_input = INPUT.read_text().rstrip("\\n")
+    print(f"Part 1: {{part_1(puzzle_input)}}")
+    print(f"Part 2: {{part_2(puzzle_input)}}")
+'''
+
+PYTHON_MANIFEST = """\
+[tool.poetry]
+name = "year_{year}"
+version = "0.1.0"
+description = ""
+authors = []
+packages = [{{ include = "python" }}]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+"""
+
+
+class AocError(Exception):
+    """A problem to report without a traceback."""
+
+
+def relative(path: Path) -> str:
+    return str(path.relative_to(ROOT))
+
+
+def input_path(year: int, day: int) -> Path:
+    return ROOT / str(year) / "data" / f"{day}.txt"
+
+
+def solution_path(lang: str, year: int, day: int) -> Path:
+    if lang == "rust":
+        return ROOT / str(year) / "rust/src/bin" / f"{day:02}.rs"
+    return ROOT / str(year) / "python/python" / f"{day}.py"
+
+
+# Fetching
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would forward the session cookie to wherever a redirect points."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def get(url: str, session: str | None = None) -> str:
+    headers = {"User-Agent": os.environ.get("AOC_USER_AGENT", "aoc-helper-script")}
+    if session:
+        headers["Cookie"] = f"session={session}"
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.build_opener(NoRedirect).open(request, timeout=15) as response:
+        return response.read().decode()
+
+
+def read_session() -> str:
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    path = config / "adventofcode/session"
+    session = os.environ.get("AOC_SESSION", "").strip()
+    if not session and path.is_file():
+        session = path.read_text().strip()
+    session = session.removeprefix("session=")
+    if not session:
+        raise AocError(
+            f"No session cookie. Log in to {BASE_URL}, copy the value of the 'session' cookie "
+            f"from your browser's developer tools, and save it in {path} (or set $AOC_SESSION)."
+        )
+    if not re.fullmatch(r"[0-9A-Za-z_-]+", session):
+        raise AocError("The session cookie contains unexpected characters. Copy only its value.")
+    return session
+
+
+def check_unlocked(year: int, day: int) -> None:
+    unlock = datetime(year, 12, day, tzinfo=UNLOCK_TZ)
+    if datetime.now(timezone.utc) < unlock:
+        local = unlock.astimezone().strftime("%Y-%m-%d %H:%M %Z")
+        raise AocError(f"{year} day {day} doesn't unlock until {local}.")
+
+
+def fetch(year: int, day: int) -> None:
+    """Downloads the input, unless it's already there."""
+    path = input_path(year, day)
+    if path.exists():
+        print(f"exists   {relative(path)}")
+        return
+
+    check_unlocked(year, day)
+    session = read_session()
+    try:
+        text = get(f"{BASE_URL}/{year}/day/{day}/input", session)
+    except urllib.error.HTTPError as e:
+        reason = {
+            400: "the session cookie is invalid or has expired",
+            404: "that puzzle doesn't exist or isn't unlocked yet",
+        }.get(e.code, "the site may be having trouble or rejecting the cookie")
+        raise AocError(f"Couldn't fetch the input (HTTP {e.code}): {reason}.") from e
+    except OSError as e:
+        raise AocError(f"Couldn't fetch the input: {e}") from e
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x") as f:
+        f.write(text)
+    print(f"fetched  {relative(path)} ({len(text.splitlines())} lines)")
+
+
+def fetch_title(year: int, day: int) -> str:
+    """The puzzle's title, or a generic one if the page can't be read."""
+    title = f"Day {day}"
+    try:
+        match = re.search(r"<h2>--- (.+?) ---</h2>", get(f"{BASE_URL}/{year}/day/{day}"))
+        if match:
+            title = html.unescape(match[1])
+    except OSError:
+        print("warning: couldn't fetch the puzzle title", file=sys.stderr)
+    return f"Advent of Code {year} - {title}"
+
+
+# Creating files
+
+
+def create(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x") as f:
+            f.write(content)
+        print(f"created  {relative(path)}")
+    except FileExistsError:
+        print(f"exists   {relative(path)}")
+
+
+def create_year(lang: str, year: int) -> None:
+    """Sets up a year's project for a language, if it has none."""
+    project = ROOT / str(year) / lang
+    if lang == "python":
+        if not (project / "pyproject.toml").exists():
+            create(project / "pyproject.toml", PYTHON_MANIFEST.format(year=year))
+            create(project / "python/__init__.py", "")
+        return
+
+    if not (project / "Cargo.toml").exists():
+        create(project / "Cargo.toml", RUST_MANIFEST.format(year=year))
+    workspace = ROOT / "Cargo.toml"
+    manifest = workspace.read_text()
+    member = f'"{year}/rust"'
+    if member not in manifest:
+        updated, count = re.subn(
+            r"^(members = \[[^\]]*?),?\s*\]", rf"\1, {member}]", manifest, flags=re.M
+        )
+        if count != 1:
+            raise AocError(f"Couldn't find the workspace members in Cargo.toml. Add {member}.")
+        workspace.write_text(updated)
+        print(f"updated  {relative(workspace)}")
+
+
+def new(year: int, day: int, langs: list[str]) -> None:
+    fetch(year, day)
+    missing = [lang for lang in langs if not solution_path(lang, year, day).exists()]
+    title = fetch_title(year, day) if missing else ""
+    url = f"{BASE_URL}/{year}/day/{day}"
+    for lang in langs:
+        path = solution_path(lang, year, day)
+        if lang in missing:
+            create_year(lang, year)
+        template = RUST_TEMPLATE if lang == "rust" else PYTHON_TEMPLATE
+        create(path, template.format(title=title, url=url, day=day))
+
+
+# Running
+
+
+def build_rust(year: int, day: int, quiet: bool) -> str:
+    """Builds a day in release mode and returns the path to its executable.
+
+    If quiet, the compiler's output is only shown when the build fails.
+    """
+    command = ["cargo", "build", "--release", "--quiet", "--bin", f"{day:02}"]
+    command += ["--message-format", "json-render-diagnostics"]
+    command += ["--manifest-path", str(ROOT / str(year) / "rust/Cargo.toml")]
+    stderr = subprocess.PIPE if quiet else None
+    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=stderr, text=True)
+    if result.returncode != 0:
+        if quiet:
+            print(result.stderr, file=sys.stderr)
+        raise AocError(f"{year} day {day} failed to build.")
+    for line in result.stdout.splitlines():
+        executable = json.loads(line).get("executable")
+        if executable:
+            return executable
+    raise AocError(f"Cargo built no executable for {year} day {day}.")
+
+
+def find_python(year: int) -> str:
+    """The interpreter of the year's Poetry environment, or this one if it has none."""
+    try:
+        result = subprocess.run(
+            ["poetry", "env", "info", "--path"],
+            cwd=ROOT / str(year) / "python",
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        return sys.executable
+    python = Path(result.stdout.strip()) / "bin/python"
+    if result.returncode == 0 and python.is_file():
+        return str(python)
+    print(
+        f"note: {year}/python has no Poetry environment, so third-party packages may be "
+        "missing. Run 'poetry install' there to create one.",
+        file=sys.stderr,
+    )
+    return sys.executable
+
+
+def python_args(year: int, day: int) -> list[str]:
+    source = solution_path("python", year, day).read_text()
+    if re.search(r"^def main\(\)", source, re.M) and not re.search(
+        r"^main\(\)|__main__", source, re.M
+    ):
+        # 2023 relied on Poetry's script entries to call main.
+        return ["-c", f"import importlib; importlib.import_module('python.{day}').main()"]
+    return ["-m", f"python.{day}"]
+
+
+def error_line(stderr: str) -> str:
+    """The line of a Python traceback or Rust panic that says what went wrong."""
+    lines = [line for line in stderr.splitlines() if line and not line.startswith("note: ")]
+    return lines[-1] if lines else "no error message"
+
+
+def run_days(year: int, days: list[int], lang: str, timeout: float | None, table: bool) -> bool:
+    """Runs each day, returning whether they all succeeded."""
+    python = find_python(year) if lang == "python" else ""
+    env = os.environ.copy()
+    cwd = ROOT / str(year) / lang
+    if lang == "python":
+        # Older days open "../../data/N.txt" or import from their package. This suits both.
+        env["PYTHONPATH"] = str(cwd)
+        cwd = cwd / "python"
+
+    succeeded = True
+    total = 0.0
+    for day in days:
+        output, status = "", "ok"
+        elapsed = 0.0
+        try:
+            if lang == "rust":
+                command = [build_rust(year, day, quiet=table)]
+            else:
+                command = [python, *python_args(year, day)]
+            start = time.perf_counter()
+            try:
+                result = subprocess.run(
+                    command,
+                    cwd=cwd,
+                    env=env,
+                    timeout=timeout,
+                    text=True,
+                    stdout=subprocess.PIPE if table else None,
+                    stderr=subprocess.PIPE if table else None,
+                )
+                output = result.stdout or ""
+                if result.returncode != 0:
+                    status = f"failed (exit {result.returncode})"
+                    if table:
+                        status += f": {error_line(result.stderr)}"
+            except subprocess.TimeoutExpired:
+                status = f"timed out after {timeout:g}s"
+            elapsed = time.perf_counter() - start
+        except AocError:
+            if not table:
+                raise
+            status = "failed to build"
+
+        total += elapsed
+        succeeded &= status == "ok"
+        if table:
+            lines = output.strip().splitlines()
+            # Some days draw their answer, which doesn't fit in a table.
+            answer = "  ".join(lines) if len(lines) <= 2 else f"({len(lines)} lines of output)"
+            print(f"{day:>3}  {elapsed * 1000:>9.1f} ms  {answer if status == 'ok' else status}")
+        else:
+            print(f"\n{status}, {elapsed * 1000:.1f} ms in total")
+    if table:
+        print(f"     {total * 1000:>9.1f} ms  total")
+    return succeeded
+
+
+def run(year: int, day: int | None, lang: str, timeout: float | None) -> bool:
+    if day is not None:
+        path = solution_path(lang, year, day)
+        if not path.exists():
+            raise AocError(f"There's no {relative(path)}.")
+        return run_days(year, [day], lang, timeout, table=False)
+
+    folder = solution_path(lang, year, 1).parent
+    days = sorted(int(p.stem) for p in folder.glob("*.*") if p.stem.isdecimal())
+    if not days:
+        raise AocError(f"There are no {lang} solutions for {year}.")
+    return run_days(year, days, lang, timeout or ALL_TIMEOUT, table=True)
+
+
+# Command line
+
+
+def parse_langs(value: str) -> list[str]:
+    langs = list(dict.fromkeys(value.split(",")))
+    for lang in langs:
+        if lang not in LANGUAGES:
+            raise argparse.ArgumentTypeError(f"{lang!r} isn't one of {', '.join(LANGUAGES)}")
+    return langs
+
+
+def parse_year(value: str) -> int:
+    if not value.isdecimal() or not 2015 <= int(value) <= 9999:
+        raise argparse.ArgumentTypeError("must be 2015 or later")
+    return int(value)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    day_type = {"type": int, "choices": range(1, 26), "metavar": "day"}
+
+    new_parser = commands.add_parser("new", help="fetch the input and create solution files")
+    new_parser.add_argument("year", type=parse_year)
+    new_parser.add_argument("day", **day_type)
+    new_parser.add_argument(
+        "--lang", type=parse_langs, default=["rust"], help="comma-separated (default: rust)"
+    )
+
+    fetch_parser = commands.add_parser("fetch", help="fetch the input")
+    fetch_parser.add_argument("year", type=parse_year)
+    fetch_parser.add_argument("day", **day_type)
+
+    run_parser = commands.add_parser("run", help="run solutions")
+    run_parser.add_argument("year", type=parse_year)
+    run_parser.add_argument("day", nargs="?", **day_type)
+    run_parser.add_argument("--all", action="store_true", help="run every day of the year")
+    run_parser.add_argument("--lang", choices=LANGUAGES, default="rust")
+    run_parser.add_argument(
+        "--timeout", type=float, help=f"seconds per day (default: none, or {ALL_TIMEOUT} with --all)"
+    )
+
+    args = parser.parse_args()
+    if args.command == "run" and args.all == (args.day is not None):
+        run_parser.error("give either a day or --all")
+
+    try:
+        if args.command == "new":
+            new(args.year, args.day, args.lang)
+        elif args.command == "fetch":
+            fetch(args.year, args.day)
+        elif not run(args.year, args.day, args.lang, args.timeout):
+            return 1
+    except AocError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
