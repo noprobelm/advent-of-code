@@ -32,8 +32,32 @@ fn part_1(input: &PuzzleInput) -> u64 {
     ranges.iter().map(|(v, _)| v).product()
 }
 
-fn part_2(_input: &PuzzleInput) -> u64 {
-    0
+fn part_2(input: &PuzzleInput) -> u64 {
+    let mut nums: Vec<u64> = input
+        .lines()
+        .iter()
+        .map(|s| s.parse().expect("Unable to parse string into u64"))
+        .collect();
+    nums.sort_unstable();
+
+    let mut ranges = [(0_u64, 0_usize); 3];
+    for (idx, run) in nums.chunk_by(|a, b| a == b).enumerate() {
+        let (v, n) = (run[0], run.len());
+        if idx < 3 {
+            ranges[idx] = (v, n);
+        }
+        if n < ranges[0].1 {
+            ranges.rotate_right(1);
+            ranges[0] = (v, n);
+        } else if n < ranges[1].1 {
+            ranges[1..].rotate_right(1);
+            ranges[1] = (v, n);
+        } else if n < ranges[2].1 {
+            ranges[2] = (v, n);
+        }
+    }
+
+    ranges.iter().map(|(v, _)| v).product()
 }
 
 #[cfg(test)]
@@ -68,8 +92,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "fill in the sample"]
     fn sample_part_2() {
-        assert_eq!(part_2(&PuzzleInput::from(SAMPLE)), 0);
+        assert_eq!(part_2(&PuzzleInput::from(SAMPLE)), 193050);
     }
 }
