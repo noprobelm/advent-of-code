@@ -18,7 +18,7 @@ fn main() {
     let part_1 = part_1(lines.last().unwrap(), &replacements);
     println!("{:?}", part_1.len());
 
-    let part_2 = part_2(lines.last().unwrap(), &replacements);
+    let part_2 = part_2(lines.last().unwrap());
     println!("{:?}", part_2);
 
 }
@@ -40,7 +40,7 @@ fn part_1(medicine: &str, replacements: &HashMap<&str, Vec<&str>>) -> HashSet<St
     molecules
 }
 
-fn part_2(medicine: &str, replacements: &HashMap<&str, Vec<&str>>) -> u32 {
+fn part_2(medicine: &str) -> u32 {
     // I solved this problem using the solution listed here: https://www.reddit.com/r/adventofcode/comments/3xflz8/comment/cy4etju/?utm_source=share&utm_medium=web2x&context=3
     // I will have to revisit this later to truly understand the logic behind this problem. The answer is deterministic: there is no /shortest path/, in fact, there is only one possible path.
     let re = regex::Regex::new(r"[A-Z][a-z]?").unwrap();

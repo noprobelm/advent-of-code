@@ -131,9 +131,9 @@ impl Automaton {
     fn evolve(&mut self, generations: usize) {
         for _ in 0..generations {
             let mut new_lights: Vec<Vec<Light>> = Vec::new();
-            for (y, row) in self.lights.iter().enumerate() {
+            for row in self.lights.iter() {
                 let mut new_row: Vec<Light> = Vec::new();
-                for (x, light) in row.iter().enumerate() {
+                for light in row.iter() {
                     let neighbors = self.get_neighbors(light.coord);
                     let num_on = neighbors.iter().fold(0, |acc, light| if light.state == State::On {acc + 1} else {acc});
                     match light.state {

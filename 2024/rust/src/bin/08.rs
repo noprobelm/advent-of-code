@@ -1,5 +1,5 @@
 use aoc::{input, PuzzleInput};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::hash::Hash;
 
 fn main() {
@@ -101,31 +101,6 @@ impl Matrix {
 
     fn contains(&self, pos: Position) -> bool {
         pos.x < self.xmax && pos.y < self.ymax && pos.x >= 0 && pos.y >= 0
-    }
-
-    fn get(&self, pos: Position) -> Option<&Antenna> {
-        if self.contains(pos) {
-            Some(&self.matrix[pos.y as usize][pos.x as usize])
-        } else {
-            None
-        }
-    }
-
-    fn insert(&mut self, antenna: Antenna) {
-        if self.contains(antenna.position) {
-            self.matrix[antenna.position.y as usize][antenna.position.x as usize] = antenna;
-        }
-    }
-
-    fn strf(&self) -> String {
-        let mut s = String::new();
-        for row in &self.matrix {
-            for antenna in row {
-                s.push(antenna.variant);
-            }
-            s.push('\n');
-        }
-        s
     }
 }
 

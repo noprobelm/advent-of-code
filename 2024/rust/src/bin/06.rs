@@ -1,6 +1,6 @@
 use aoc::{input, PuzzleInput};
-use std::collections::{hash_map::Entry, HashMap, HashSet};
-use std::ops::{Add, AddAssign};
+use std::collections::{HashMap, HashSet};
+use std::ops::Add;
 
 fn main() {
     let p = input!();
@@ -50,27 +50,6 @@ fn part_2(guard: &mut Guard, map: &HashMap<IVec2, char>) -> u32 {
     obstacles.len().try_into().unwrap()
 }
 
-fn obstacle_search(
-    start: IVec2,
-    stop: Option<isize>,
-    search_vector: IVec2,
-    map: &HashMap<IVec2, char>,
-) -> Option<IVec2> {
-    let mut position = start;
-    let mut i = 0;
-    while let Some(c) = map.get(&position) {
-        if stop.is_some() && i >= stop.unwrap() {
-            break;
-        }
-        if c == &'#' {
-            return Some(position);
-        }
-        position += search_vector;
-        i += 1;
-    }
-    None
-}
-
 fn parse_puzzle_input(p: &PuzzleInput) -> (Guard, HashMap<IVec2, char>) {
     let mut map: HashMap<IVec2, char> = HashMap::default();
     let mut guard = Guard::default();
@@ -91,27 +70,8 @@ fn parse_puzzle_input(p: &PuzzleInput) -> (Guard, HashMap<IVec2, char>) {
     (guard, map)
 }
 
-struct Box {
-    upper_left: IVec2,
-    upper_right: IVec2,
-    lower_left: IVec2,
-    lower_right: IVec2,
-}
-
-impl Box {
-    fn new(upper_left: IVec2, upper_right: IVec2, lower_left: IVec2, lower_right: IVec2) -> Self {
-        Box {
-            upper_left,
-            upper_right,
-            lower_left,
-            lower_right,
-        }
-    }
-}
-
 enum Rotation {
     Clockwise,
-    CounterClockwise,
 }
 
 #[derive(Copy, Clone, Hash, Eq, PartialEq, Debug)]
@@ -127,17 +87,6 @@ impl IVec2 {
                 x: -self.y,
                 y: self.x,
             },
-            Rotation::CounterClockwise => IVec2 {
-                x: self.y,
-                y: -self.x,
-            },
-        }
-    }
-
-    fn reflect(&self) -> IVec2 {
-        IVec2 {
-            x: -self.x,
-            y: -self.y,
         }
     }
 }
@@ -150,13 +99,6 @@ impl Add for IVec2 {
             x: self.x + other.x,
             y: self.y + other.y,
         }
-    }
-}
-
-impl AddAssign for IVec2 {
-    fn add_assign(&mut self, other: IVec2) {
-        self.x += other.x;
-        self.y += other.y;
     }
 }
 
