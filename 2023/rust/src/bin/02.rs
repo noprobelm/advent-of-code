@@ -1,11 +1,11 @@
 //! Advent of Code 2023 - Day 2: Cube Conundrum
 //! https://adventofcode.com/2023/day/2
 
-use aoc::PuzzleInput;
+use aoc::input;
 use std::collections::HashMap;
 
 fn main() {
-    let p = PuzzleInput::new("../data/2.txt");
+    let p = input!();
     let lines = p.lines();
 
     let part_1 = part_1(&lines);

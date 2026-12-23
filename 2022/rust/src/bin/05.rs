@@ -1,9 +1,8 @@
-use std::fs::File;
-use std::io::{prelude::*, BufReader};
-use std::path::Path;
+use aoc::input;
 
 fn main() {
-    let lines = lines_from_file("../data/5.txt");
+    let p = input!();
+    let lines = p.lines();
     let part_1 = part_1(&lines);
     println!("Part 1: {part_1}");
 
@@ -11,7 +10,7 @@ fn main() {
     println!("Part 2: {part_2}");
 }
 
-fn part_1(lines: &Vec<String>) -> String {
+fn part_1(lines: &Vec<&str>) -> String {
     let (mut crates, instructions) = get_puzzle_parts(lines);
 
     // Each step is a tuple of usizes equal to "num to move", "from", and "to"
@@ -29,7 +28,7 @@ fn part_1(lines: &Vec<String>) -> String {
     answer
 }
 
-fn part_2(lines: &Vec<String>) -> String {
+fn part_2(lines: &Vec<&str>) -> String {
     let (mut crates, instructions) = get_puzzle_parts(&lines);
 
     // Each step is a tuple of usizes equal to "num to move", "from", and "to"
@@ -54,7 +53,7 @@ fn part_2(lines: &Vec<String>) -> String {
     answer
 }
 
-fn get_puzzle_parts(lines: &Vec<String>) -> (Vec<Vec<char>>, Vec<(usize, usize, usize)>) {
+fn get_puzzle_parts(lines: &Vec<&str>) -> (Vec<Vec<char>>, Vec<(usize, usize, usize)>) {
     let separator = lines
         .iter()
         .position(|x| x.is_empty())
@@ -69,7 +68,7 @@ fn get_puzzle_parts(lines: &Vec<String>) -> (Vec<Vec<char>>, Vec<(usize, usize, 
     (crates, instructions)
 }
 
-fn parse_crates(mut crates: Vec<String>) -> Vec<Vec<char>> {
+fn parse_crates(mut crates: Vec<&str>) -> Vec<Vec<char>> {
     // Remove the index, we don't need it.
     crates.pop();
 
@@ -116,7 +115,7 @@ fn transpose<T>(v: Vec<Vec<T>>) -> Vec<Vec<T>> {
         .collect()
 }
 
-fn parse_instructions(instructions: &Vec<String>) -> Vec<(usize, usize, usize)> {
+fn parse_instructions(instructions: &Vec<&str>) -> Vec<(usize, usize, usize)> {
     let mut cleaned: Vec<(usize, usize, usize)> = Vec::new();
     for step in instructions {
         let parsed: Vec<usize> = step
@@ -128,12 +127,4 @@ fn parse_instructions(instructions: &Vec<String>) -> Vec<(usize, usize, usize)> 
     }
 
     cleaned
-}
-
-fn lines_from_file(filename: impl AsRef<Path>) -> Vec<String> {
-    let file = File::open(filename).expect("no such file");
-    let buf = BufReader::new(file);
-    buf.lines()
-        .map(|l| l.expect("Could not parse line"))
-        .collect()
 }

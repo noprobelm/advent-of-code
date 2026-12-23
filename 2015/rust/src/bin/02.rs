@@ -1,10 +1,10 @@
 //! Advent of Code 2015 - Day 2: I Was Told There Would Be No Math
 //! https://adventofcode.com/2015/day/2
 
-use aoc::PuzzleInput;
+use aoc::input;
 
 fn main() {
-    let p = PuzzleInput::new("../data/2.txt");
+    let p = input!();
     let lines = p.lines();
 
     let part_1 = part_1(&lines);

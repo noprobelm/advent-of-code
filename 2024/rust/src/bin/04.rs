@@ -1,4 +1,4 @@
-use aoc::PuzzleInput;
+use aoc::input;
 use std::collections::HashSet;
 
 const ALL_VECTORS: [[i32; 2]; 8] = [
@@ -16,7 +16,7 @@ const DIAGONAL_VECTORS: [[i32; 2]; 4] =
     [[1i32, 1i32], [1i32, -1i32], [-1i32, -1i32], [-1i32, 1i32]];
 
 fn main() {
-    let p = PuzzleInput::new("../data/4.txt");
+    let p = input!();
     let lines = p.lines();
 
     let part_1 = part_1(&lines);

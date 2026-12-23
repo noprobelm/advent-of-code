@@ -1,11 +1,11 @@
 //! Advent of Code 2015 - Day 16: Aunt Sue
 //! https://adventofcode.com/2015/day/16
 
-use aoc::PuzzleInput;
+use aoc::input;
 use std::collections::HashMap;
 
 fn main() {
-    let p = PuzzleInput::new("../data/16.txt");
+    let p = input!();
     let lines = p.lines();
     let correct_sue: HashMap<&str, u32> = HashMap::from([
         ("id", 0),

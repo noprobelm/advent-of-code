@@ -1,11 +1,9 @@
+use aoc::input;
 use serde_json::Value;
-use std::fs::File;
-use std::io::Read;
-use std::io::Result;
 
 fn main() {
-    let json_raw = file_to_string("../data/12.txt").expect("Not a valid file");
-    let json: Value = serde_json::from_str(&json_raw).expect("JSON was not well-formatted");
+    let p = input!();
+    let json: Value = serde_json::from_str(p.string()).expect("JSON was not well-formatted");
 
     let part_1 = part_1(&json);
     println!("Part 1: {part_1}");
@@ -53,11 +51,4 @@ fn part_2(json: &Value) -> i64 {
         }
         _ => 0,
     }
-}
-
-fn file_to_string(file_path: &str) -> Result<String> {
-    let mut file = File::open(file_path)?;
-    let mut contents = String::new();
-    file.read_to_string(&mut contents)?;
-    Ok(contents)
 }

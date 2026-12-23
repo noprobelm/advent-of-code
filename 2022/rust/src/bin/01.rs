@@ -1,4 +1,4 @@
-use aoc::PuzzleInput;
+use aoc::input;
 
 struct Rucksack {
     contents: Vec<u32>,
@@ -15,7 +15,7 @@ impl Rucksack {
 }
 
 fn main() {
-    let p = PuzzleInput::new("../data/1.txt");
+    let p = input!();
     let lines = p.lines();
     let rucksacks: Vec<Rucksack> = rucksacks_from_lines(lines);
 

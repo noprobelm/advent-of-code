@@ -1,13 +1,13 @@
 //! Advent of Code 2015 - Day 3: Perfectly Spherical Houses in a Vacuum
 //! https://adventofcode.com/2015/day/3
 
-use aoc::PuzzleInput;
+use aoc::input;
 use std::collections::HashSet;
 use std::ops::AddAssign;
 
 /// Translates our puzzle input into a sequence of Points that are used in [part_1] and [part_2]
 fn main() {
-    let _p = PuzzleInput::new("../data/3.txt");
+    let _p = input!();
 
     let instructions = map_instructions();
     let part_1 = part_1(&instructions);
@@ -53,7 +53,7 @@ fn part_2(instructions: &Vec<Point>) -> usize {
 }
 
 fn map_instructions() -> Vec<Point> {
-    let p = PuzzleInput::new("../data/3.txt");
+    let p = input!();
     let lines = p.lines();
     let mut instructions: Vec<Point> = Vec::new();
     for line in lines {

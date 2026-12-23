@@ -1,8 +1,8 @@
-use aoc::PuzzleInput;
+use aoc::input;
 use std::collections::HashSet;
 
 fn main() {
-    let p = PuzzleInput::new("../data/4.txt");
+    let p = input!();
     let lines = p.lines();
 
     let part_1 = part_1(&lines);

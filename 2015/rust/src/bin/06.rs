@@ -1,8 +1,8 @@
-use aoc::PuzzleInput;
+use aoc::input;
 use std::ops::{Index, IndexMut};
 
 fn main() {
-    let p = PuzzleInput::new("../data/6.txt");
+    let p = input!();
     let lines = p.lines();
 
     let part_1 = part_1(&lines);

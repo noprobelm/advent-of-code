@@ -4,11 +4,11 @@
 use std::ops::Add;
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
-use aoc::PuzzleInput;
+use aoc::input;
 
 fn main() {
-    let p = PuzzleInput::new("../data/18.txt");
-    let lines = PuzzleInput::lines(&p);
+    let p = input!();
+    let lines = p.lines();
 
     let part_1_num_on = part_1(&lines);
     println!("{part_1_num_on}");

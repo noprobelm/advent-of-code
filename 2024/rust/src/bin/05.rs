@@ -1,8 +1,8 @@
-use aoc::PuzzleInput;
+use aoc::{input, PuzzleInput};
 use std::collections::HashMap;
 
 fn main() {
-    let p = PuzzleInput::new("../data/5.txt");
+    let p = input!();
 
     let (map, page_updates) = parse_puzzle_input(p);
 

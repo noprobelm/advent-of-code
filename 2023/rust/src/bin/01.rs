@@ -1,11 +1,11 @@
 //! Advent of Code 2023 - Day 1: Trebuchet?!
 //! https://adventofcode.com/2023/day/1
 
-use aoc::PuzzleInput;
+use aoc::input;
 use std::collections::HashMap;
 
 fn main() {
-    let p = PuzzleInput::new("../data/1.txt");
+    let p = input!();
     let lines = p.lines();
 
     let part_1 = part_1(&lines);

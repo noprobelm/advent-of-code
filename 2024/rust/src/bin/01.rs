@@ -1,7 +1,7 @@
-use aoc::PuzzleInput;
+use aoc::input;
 
 fn main() {
-    let p = PuzzleInput::new("../data/1.txt");
+    let p = input!();
     let lines = p.lines();
 
     let mut left: Vec<u32> = Vec::new();

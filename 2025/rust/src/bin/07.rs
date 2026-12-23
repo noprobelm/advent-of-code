@@ -6,7 +6,7 @@ use std::{
     str::FromStr,
 };
 
-use aoc::PuzzleInput;
+use aoc::input;
 
 const SAMPLE: &str = ".......S.......
 ...............
@@ -160,7 +160,7 @@ impl Grid {
 }
 
 fn part_1() -> u32 {
-    let p = PuzzleInput::new("../data/7.txt");
+    let p = input!();
     let grid = Grid::from_str(p.string()).expect("Invalid str input for grid");
     let mut y = grid.start.y as u32 + 1;
     let mut splits = 0;
@@ -193,7 +193,7 @@ fn part_1() -> u32 {
 }
 
 fn part_2() -> u32 {
-    let p = PuzzleInput::new("../data/7.txt");
+    let p = input!();
     let grid = Grid::from_str(p.string()).expect("Invalid str input for grid");
 
     let mut y = grid.start.y as u32 + 1;

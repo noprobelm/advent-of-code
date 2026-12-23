@@ -1,12 +1,12 @@
 //! Advent of Code 2015 - Day 13: Knights of the Dinner Table
 //! https://adventofcode.com/2015/day/13
 
-use aoc::PuzzleInput;
+use aoc::input;
 use itertools::Itertools;
 use std::collections::{HashMap, HashSet};
 
 fn main() {
-    let p = PuzzleInput::new("../data/13.txt");
+    let p = input!();
     let lines = p.lines();
 
     let part_1 = part_1(&lines);

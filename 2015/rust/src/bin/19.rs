@@ -1,13 +1,13 @@
 //! Advent of Code 2015 - Day 19: Medicine for Rudolph
 //! https://adventofcode.com/2015/day/19
 
-use aoc::PuzzleInput;
+use aoc::input;
 use std::collections::{HashMap, HashSet};
 use regex;
 
 fn main() {
-    let p = PuzzleInput::new("../data/19.txt");
-    let lines = PuzzleInput::lines(&p);
+    let p = input!();
+    let lines = p.lines();
     let mut replacements: HashMap<&str, Vec<&str>> = HashMap::new();
     for line in &lines {
         if line.contains("=>") {

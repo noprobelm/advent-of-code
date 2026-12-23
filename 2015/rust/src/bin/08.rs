@@ -1,8 +1,8 @@
-use aoc::PuzzleInput;
+use aoc::input;
 use regex::Regex;
 
 fn main() {
-    let p = PuzzleInput::new("../data/8.txt");
+    let p = input!();
     let lines = p.lines();
     let part_1 = part_1(&lines);
     println!("Part 1: {part_1}");

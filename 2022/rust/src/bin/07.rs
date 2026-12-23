@@ -1,6 +1,4 @@
-use std::fs::File;
-use std::io::{prelude::*, BufReader};
-use std::path::Path;
+use aoc::input;
 
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::visit::{DfsPostOrder};
@@ -9,7 +7,8 @@ use std::collections::HashMap;
 use std::ops::Index;
 
 fn main() {
-    let lines = lines_from_file("../data/7.txt");
+    let p = input!();
+    let lines = p.lines();
 
     let part_1 = part_1(&lines);
     println!("Part 1: {part_1}");
@@ -18,7 +17,7 @@ fn main() {
     println!("Part 2: {part_2}")
 }
 
-fn part_1(lines: &Vec<String>) -> u64 {
+fn part_1(lines: &Vec<&str>) -> u64 {
     let mut fs: FileSystem = FileSystem::new(0);
     for line in lines {
         let split: Vec<&str> = line.split(" ").collect();
@@ -45,7 +44,7 @@ fn part_1(lines: &Vec<String>) -> u64 {
     puzzle_answer
 }
 
-fn part_2(lines: &Vec<String>) -> u64 {
+fn part_2(lines: &Vec<&str>) -> u64 {
     let mut fs: FileSystem = FileSystem::new(70000000);
     for line in lines {
         let split: Vec<&str> = line.split(" ").collect();
@@ -75,14 +74,6 @@ fn part_2(lines: &Vec<String>) -> u64 {
         .unwrap();
 
     answer
-}
-
-fn lines_from_file(filename: impl AsRef<Path>) -> Vec<String> {
-    let file = File::open(filename).expect("no such file");
-    let buf = BufReader::new(file);
-    buf.lines()
-        .map(|l| l.expect("Could not parse line"))
-        .collect()
 }
 
 #[derive(Debug, Hash, Eq, PartialEq, Clone)]

@@ -1,10 +1,10 @@
 //! Advent of Code 2015 - Day 20: Infinite Elves and Infinite Houses
 //! https://adventofcode.com/2015/day/20
 
-use aoc::PuzzleInput;
+use aoc::input;
 
 fn main() {
-    let p = PuzzleInput::new("../data/20.txt");
+    let p = input!();
     let n: u32 = p.string().parse().expect("Invalid u32");
 
     let part_1 = part_1(&n);

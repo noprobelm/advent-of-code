@@ -1,10 +1,10 @@
 //! Advent of Code 2015 - Day 1: Not Quite Lisp
 //! https://adventofcode.com/2015/day/1
 
-extern crate aoc;
+use aoc::input;
 
 pub fn main() {
-    let puzzle_input = aoc::PuzzleInput::new("../data/1.txt");
+    let puzzle_input = input!();
     let s = puzzle_input.string();
 
     let part_1 = part_1(s);

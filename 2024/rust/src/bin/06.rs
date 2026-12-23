@@ -1,9 +1,9 @@
-use aoc::PuzzleInput;
+use aoc::{input, PuzzleInput};
 use std::collections::{hash_map::Entry, HashMap, HashSet};
 use std::ops::{Add, AddAssign};
 
 fn main() {
-    let p = PuzzleInput::new("../data/6.txt");
+    let p = input!();
     let (mut guard, map) = parse_puzzle_input(&p);
     let starting_position = guard.position;
     let part_1 = part_1(&mut guard, &map);

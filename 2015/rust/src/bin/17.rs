@@ -1,10 +1,10 @@
 //! Advent of Code 2015 - Day 17: No Such Thing as Too Much
 //! https://adventofcode.com/2015/day/17
 
-use aoc::PuzzleInput;
+use aoc::input;
 
 fn main() {
-    let p = PuzzleInput::new("../data/17.txt");
+    let p = input!();
     let lines: Vec<u32> = p
         .lines()
         .iter()
