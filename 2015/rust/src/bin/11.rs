@@ -1,8 +1,10 @@
+use aoc::input;
+
 const BLACKLISTED: [u8; 3] = [105, 111, 108];
 
 fn main() {
-    let input = "REDACTED";
-    let part_1 = part_1(input);
+    let p = input!();
+    let part_1 = part_1(p.string());
     println!("Part 1: {part_1}");
 
     let part_2 = part_2(&part_1);

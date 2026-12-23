@@ -1,5 +1,7 @@
+use aoc::input;
+
 fn main() {
-    let input: u32 = 0;
+    let input: u32 = input!().string().parse().expect("Not a valid u32");
     let part_1 = part_1(&input);
     println!("Part 1: {part_1}");
     let part_2 = part_2(&input);

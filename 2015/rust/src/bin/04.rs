@@ -1,8 +1,11 @@
 //! Advent of Code 2015 - Day 4: The Ideal Stocking Stuffer
 //! https://adventofcode.com/2015/day/4
 
+use aoc::input;
+
 fn main() {
-    let secret = "REDACTED";
+    let p = input!();
+    let secret = p.string();
     let part_1 = part_1(secret);
     println!("Part 1: {part_1}");
 

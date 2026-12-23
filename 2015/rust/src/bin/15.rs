@@ -1,24 +1,25 @@
 //! Advent of Code 2015 - Day 15: Science for Hungry People
 //! https://adventofcode.com/2015/day/15
 
+use aoc::input;
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::iter::IntoIterator;
 
 fn main() {
-    let ingredients: Vec<Ingredient> = vec![
-        Ingredient::Sugar,
-        Ingredient::Sprinkles,
-        Ingredient::Candy,
-        Ingredient::Chocolate,
-    ];
+    let ingredients: Vec<Attributes> = input!()
+        .ints()
+        .chunks_exact(5)
+        .map(|n| Attributes::new(n[0] as i32, n[1] as i32, n[2] as i32, n[3] as i32, n[4] as i32))
+        .collect();
 
-    let combinations: Vec<Vec<Ingredient>> = combinations_no_repitition(ingredients, 100);
-    let _part_1 = part_1(combinations.clone());
+    // Each combination holds indices into the ingredients
+    let combinations: Vec<Vec<u8>> = combinations_no_repitition(0..ingredients.len() as u8, 100);
+    let _part_1 = part_1(combinations.clone(), &ingredients);
     println!("Part 1: {:?}", combinations.len());
 
-    let part_2 = part_2(combinations.clone());
+    let part_2 = part_2(combinations.clone(), &ingredients);
     println!("Part 2: {:?}", part_2)
 }
 
@@ -59,15 +60,16 @@ where
 }
 
 // Calculates the total score for each combination of ingredients (calories exclusive)
-fn part_1(combinations: Vec<Vec<Ingredient>>) -> i32 {
+fn part_1(combinations: Vec<Vec<u8>>, ingredients: &[Attributes]) -> i32 {
     let mut scores: Vec<i32> = Vec::new();
     for v in combinations {
         let (mut capacity, mut durability, mut flavor, mut texture) = (0, 0, 0, 0);
         for i in v {
-            capacity += i.attributes().capacity;
-            durability += i.attributes().durability;
-            flavor += i.attributes().flavor;
-            texture += i.attributes().texture;
+            let i = ingredients[i as usize];
+            capacity += i.capacity;
+            durability += i.durability;
+            flavor += i.flavor;
+            texture += i.texture;
         }
         if capacity < 0 {
             capacity = 0
@@ -89,16 +91,17 @@ fn part_1(combinations: Vec<Vec<Ingredient>>) -> i32 {
 
 // Calculates the total score for each combination of ingredients (calories inclusive). Returns the highest scoring
 // cookie whose calorie count is also exactly '500'
-fn part_2(combinations: Vec<Vec<Ingredient>>) -> i32 {
+fn part_2(combinations: Vec<Vec<u8>>, ingredients: &[Attributes]) -> i32 {
     let mut scores: Vec<i32> = Vec::new();
     for v in combinations {
         let (mut capacity, mut durability, mut flavor, mut texture, mut calories) = (0, 0, 0, 0, 0);
         for i in v {
-            capacity += i.attributes().capacity;
-            durability += i.attributes().durability;
-            flavor += i.attributes().flavor;
-            texture += i.attributes().texture;
-            calories += i.attributes().calories;
+            let i = ingredients[i as usize];
+            capacity += i.capacity;
+            durability += i.durability;
+            flavor += i.flavor;
+            texture += i.texture;
+            calories += i.calories;
         }
         if capacity < 0 {
             capacity = 0
@@ -141,26 +144,6 @@ impl Attributes {
             flavor,
             texture,
             calories,
-        }
-    }
-}
-
-// All possible ingredient types
-#[derive(Copy, Clone, Debug, Hash)]
-enum Ingredient {
-    Sugar,
-    Sprinkles,
-    Candy,
-    Chocolate,
-}
-
-impl Ingredient {
-    fn attributes(&self) -> Attributes {
-        match *self {
-            Ingredient::Sugar => Attributes::new(0, 0, 0, 0, 0),
-            Ingredient::Sprinkles => Attributes::new(0, 0, 0, 0, 0),
-            Ingredient::Candy => Attributes::new(0, 0, 0, 0, 0),
-            Ingredient::Chocolate => Attributes::new(0, 0, 0, 0, 0),
         }
     }
 }
