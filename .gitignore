@@ -1,3 +1,6 @@
+# Puzzle inputs, which Advent of Code asks us not to share
+/20*/data/
+
 /rust/**/target
 
 # Python Byte-compiled / optimized / DLL files
