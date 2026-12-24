@@ -7,25 +7,17 @@ fn main() {
     aoc::run(&aoc::input!(), part_1, part_2);
 }
 
-#[allow(clippy::unnecessary_filter_map)]
 fn part_1(input: &PuzzleInput) -> u64 {
     let mut num_squares = 0;
     let grid = input.grid();
     for row in 0..grid.height() {
-        println!(
-            "row idx: {:?}, row: {:?}",
-            row,
-            grid.row(row).collect::<String>()
-        );
         let upper_y: Vec<usize> = grid
             .row(row)
             .enumerate()
             .filter_map(|(col, c)| if *c == '#' { Some(col) } else { None })
             .collect();
-        println!("Trees are in positions: {:?}", upper_y);
         let num_trees = upper_y.iter().len();
         if num_trees == 0 {
-            println!("");
             continue;
         }
         for (i, left_x) in upper_y[..num_trees - 1].iter().enumerate() {
@@ -35,26 +27,16 @@ fn part_1(input: &PuzzleInput) -> u64 {
                 let s = right_x - left_x;
                 let lower_y = (row + s) as i32;
 
-                println!(
-                    "left x: {:?}, right x: {:?}, upper y: {:?}, lower_y: {:?}, s: {:?}",
-                    left_x, right_x, row, lower_y, s
-                );
                 let lower_left_val = grid.get(IVec2::new(*left_x as i32, lower_y));
                 let lower_right_val = grid.get(IVec2::new(right_x as i32, lower_y));
                 if lower_left_val.is_some_and(|val| *val == '#')
                     && lower_right_val.is_some_and(|val| *val == '#')
                 {
-                    let square = Square {
-                        upper_left: IVec2::new(row as i32, *left_x as i32),
-                        lower_right: IVec2::new(lower_y, right_x as i32),
-                    };
-                    println!("{:?}", square);
                     num_squares += 1;
                 }
                 k += 1;
             }
         }
-        println!("");
     }
     num_squares
 }
