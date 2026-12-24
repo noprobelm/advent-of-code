@@ -19,30 +19,20 @@ fn main() {
 }
 
 fn part_1(input: &PuzzleInput) -> u64 {
-    let mut steps = 0;
-    let repeated = REPEATING
-        .iter()
-        .map(|c| {
-            Color::try_from(*c)
-                .unwrap_or_else(|_| panic!("{}", format!("Invalid color: {c}").to_string()))
-        })
-        .cycle();
-    let mut targets = input.string().chars().map(|c| {
-        Color::try_from(c)
-            .unwrap_or_else(|_| panic!("{}", format!("Invalid color: {c}").to_string()))
-    });
-    let mut target = targets.next().expect("Empty puzzle input");
-    for (i, c) in repeated.enumerate() {
-        if target == c {
-            steps += i - steps;
-            if let Some(next) = targets.next() {
-                target = next
-            } else {
+    let mut steps: u64 = 0;
+    let mut repeated = REPEATING.iter().cycle();
+    for target in input.string().chars() {
+        loop {
+            steps += 1;
+            // This cannot fail
+            if *repeated.next().expect("Empty array") == target {
                 break;
             }
         }
     }
-    steps as u64
+    // Our first increment to `steps` occurs before we yield the first element of the
+    // `std::iter::Cycle`, so our final answer is 1 higher than it should be.
+    steps.saturating_sub(1)
 }
 
 fn part_2(_input: &PuzzleInput) -> u64 {
