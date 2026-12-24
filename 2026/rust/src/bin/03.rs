@@ -10,31 +10,32 @@ fn main() {
 fn part_1(input: &PuzzleInput) -> u64 {
     let mut num_squares = 0;
     let grid = input.grid();
-    for row in 0..grid.height() {
-        let upper_y: Vec<usize> = grid
-            .row(row)
+    for y1 in 0..grid.height() {
+        let upper_corners: Vec<usize> = grid
+            .row(y1)
             .enumerate()
             .filter_map(|(col, c)| if *c == '#' { Some(col) } else { None })
             .collect();
-        let num_trees = upper_y.iter().len();
-        if num_trees == 0 {
-            continue;
-        }
-        for (i, left_x) in upper_y[..num_trees - 1].iter().enumerate() {
-            let mut k = i;
-            while k < num_trees - 1 {
-                let right_x = upper_y[k + 1];
-                let s = right_x - left_x;
-                let lower_y = (row + s) as i32;
+        for (outer_idx, x1) in upper_corners[..upper_corners.iter().len() - 1]
+            .iter()
+            .enumerate()
+        {
+            let mut inner_idx = outer_idx;
+            while inner_idx < upper_corners.iter().len() - 1 {
+                let x2 = upper_corners[inner_idx + 1];
+                let side_length = x2 - x1;
+                let y2 = (y1 + side_length) as i32;
 
-                let lower_left_val = grid.get(IVec2::new(*left_x as i32, lower_y));
-                let lower_right_val = grid.get(IVec2::new(right_x as i32, lower_y));
-                if lower_left_val.is_some_and(|val| *val == '#')
-                    && lower_right_val.is_some_and(|val| *val == '#')
+                if grid
+                    .get(IVec2::new(*x1 as i32, y2))
+                    .is_some_and(|val| *val == '#')
+                    && grid
+                        .get(IVec2::new(x2 as i32, y2))
+                        .is_some_and(|val| *val == '#')
                 {
                     num_squares += 1;
                 }
-                k += 1;
+                inner_idx += 1;
             }
         }
     }
