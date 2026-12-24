@@ -3,15 +3,6 @@
 
 use aoc::PuzzleInput;
 
-const NUM_COLORS: u64 = 6;
-const REPEATING_COLORS: [Color; 6] = [
-    Color::Red,
-    Color::Orange,
-    Color::Yellow,
-    Color::Green,
-    Color::Blue,
-    Color::Violet,
-];
 const REPEATING: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
 
 fn main() {
@@ -21,6 +12,7 @@ fn main() {
 fn part_1(input: &PuzzleInput) -> u64 {
     let mut steps: u64 = 0;
     let mut repeated = REPEATING.iter().cycle();
+    repeated.next();
     for target in input.string().chars() {
         loop {
             steps += 1;
@@ -30,23 +22,43 @@ fn part_1(input: &PuzzleInput) -> u64 {
             }
         }
     }
-    // Our first increment to `steps` occurs before we yield the first element of the
-    // `std::iter::Cycle`, so our final answer is 1 higher than it should be.
-    steps.saturating_sub(1)
+    steps
 }
 
-fn part_2(_input: &PuzzleInput) -> u64 {
-    0
+fn part_2(input: &PuzzleInput) -> u64 {
+    let mut steps: u64 = 0;
+    let mut repeated = REPEATING.iter().cycle();
+    let mut targets: Vec<Color> = input
+        .string()
+        .chars()
+        .map(|c| {
+            Color::try_from(c)
+                .unwrap_or_else(|_| panic!("{}", format!("Invalid color: {c}").to_string()))
+        })
+        .collect();
+    targets.sort_unstable();
+    repeated.next();
+    for target in targets {
+        loop {
+            steps += 1;
+            // This cannot fail
+            let next = *repeated.next().expect("Empty array");
+            if next == target.into() {
+                break;
+            }
+        }
+    }
+    steps
 }
 
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
 enum Color {
     Red = 1,
-    Orange = 2,
-    Yellow = 3,
+    Violet = 2,
+    Blue = 3,
     Green = 4,
-    Blue = 5,
-    Violet = 6,
+    Yellow = 5,
+    Orange = 6,
 }
 
 impl TryFrom<char> for Color {
@@ -65,25 +77,15 @@ impl TryFrom<char> for Color {
     }
 }
 
-impl Color {
-    fn next_color(&self) -> Self {
-        match self {
-            Self::Red => Self::Orange,
-            Self::Orange => Self::Yellow,
-            Self::Yellow => Self::Green,
-            Self::Green => Self::Blue,
-            Self::Blue => Self::Violet,
-            Self::Violet => Self::Red,
-        }
-    }
-
-    fn num_steps(&self, target: Color) -> u64 {
-        let from = *self as u64;
-        let to = target as u64;
-        if to < from {
-            (NUM_COLORS - from) + to
-        } else {
-            to - from
+impl From<Color> for char {
+    fn from(value: Color) -> char {
+        match value {
+            Color::Red => 'r',
+            Color::Violet => 'v',
+            Color::Blue => 'b',
+            Color::Yellow => 'y',
+            Color::Orange => 'o',
+            Color::Green => 'g',
         }
     }
 }
@@ -92,16 +94,16 @@ impl Color {
 mod tests {
     use super::*;
 
-    const SAMPLE: &str = "obbvb";
+    const SAMPLE_1: &str = "obbvb";
+    const SAMPLE_2: &str = "rybryb";
 
     #[test]
     fn sample_part_1() {
-        assert_eq!(part_1(&PuzzleInput::from(SAMPLE)), 16);
+        assert_eq!(part_1(&PuzzleInput::from(SAMPLE_1)), 16);
     }
 
     #[test]
-    #[ignore = "fill in the sample"]
     fn sample_part_2() {
-        assert_eq!(part_2(&PuzzleInput::from(SAMPLE)), 0);
+        assert_eq!(part_2(&PuzzleInput::from(SAMPLE_2)), 32);
     }
 }
