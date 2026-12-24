@@ -71,6 +71,18 @@ impl<T> Grid<T> {
             .map(move |(i, cell)| (IVec2::new((i % width) as i32, (i / width) as i32), cell))
     }
 
+    /// The cells of row `y`, left to right. Panics when out of bounds.
+    pub fn row(&self, y: usize) -> impl Iterator<Item = &T> + '_ {
+        assert!(y < self.height, "Row {y} is out of bounds");
+        self.cells[y * self.width..(y + 1) * self.width].iter()
+    }
+
+    /// The cells of column `x`, top to bottom. Panics when out of bounds.
+    pub fn column(&self, x: usize) -> impl Iterator<Item = &T> + '_ {
+        assert!(x < self.width, "Column {x} is out of bounds");
+        self.cells.iter().skip(x).step_by(self.width)
+    }
+
     /// The position of the first cell equal to `target`.
     pub fn find(&self, target: &T) -> Option<IVec2>
     where
@@ -133,6 +145,19 @@ mod tests {
         assert_eq!(grid.find(&'c'), Some(IVec2::new(0, 1)));
         grid[IVec2::ZERO] = 'z';
         assert_eq!(grid.get(IVec2::ZERO), Some(&'z'));
+    }
+
+    #[test]
+    fn rows_and_columns() {
+        let grid = Grid::parse("ab\ncd\nef", |c| c);
+        assert_eq!(grid.row(1).collect::<String>(), "cd");
+        assert_eq!(grid.column(1).collect::<String>(), "bdf");
+    }
+
+    #[test]
+    #[should_panic(expected = "Column 2 is out of bounds")]
+    fn rejects_missing_column() {
+        let _ = Grid::parse("ab\ncd\nef", |c| c).column(2);
     }
 
     #[test]
