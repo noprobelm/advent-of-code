@@ -53,7 +53,7 @@ fn part_2(input: &PuzzleInput) -> u64 {
     for (outer_idx, upper_left) in corner_candidates.iter().enumerate() {
         for upper_right in corner_candidates.iter().skip(outer_idx + 1) {
             let diff = IVec2::new(upper_right.x - upper_left.x, upper_right.y - upper_left.y);
-            if diff.x <= 0 {
+            if diff.x <= 0 || upper_right.y > diff.x {
                 continue;
             }
             let lower_right = IVec2::new(upper_right.x - diff.y, upper_right.y + diff.x);
